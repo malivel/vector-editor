@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Save, MousePointer2, Square, Circle as CircleIcon, Minus as LineIcon } from 'lucide-react';
+import { 
+  ArrowLeft, Save, MousePointer2, Square, 
+  Circle as CircleIcon, Minus as LineIcon, 
+  Triangle as TriangleIcon, PenTool as CurveIcon, Pencil as PathIcon 
+} from 'lucide-react';
 import { RasterRenderer, hexToRGBA, type LineAlg } from '../lib/raster/RasterRenderer';
-import { Shape, Rect, Line, Oval } from '../lib/shapes';
+import { Shape, Rect, Line, Oval, Triangle, QuadraticBezier, CubicBezier, PathBezier } from '../lib/shapes';
 
 export default function Editor() {
   const { id } = useParams();
@@ -18,18 +22,18 @@ export default function Editor() {
   const [strokeColor, setStrokeColor] = useState('#000000');
   const [fillOpacity, setFillOpacity] = useState(1);
   const [strokeOpacity, setStrokeOpacity] = useState(1);
-  const [selectedTool, setSelectedTool] = useState<'select' | 'rect' | 'line' | 'oval'>('select');
+  
+  const [selectedTool, setSelectedTool] = useState<'select' | 'line' | 'rect' | 'oval' | 'triangle' | 'quad' | 'cubic' | 'path'>('select');
 
-  // Массив фигур
   const [shapes, setShapes] = useState<Shape[]>([]);
 
-  // Реф для мгновенной передачи настроек в цикл отрисовки
-  const settingsRef = useRef({ lineAlg, strokeWidth, fillColor, strokeColor, fillOpacity, strokeOpacity, shapes });
+  const settingsRef = useRef({ 
+    lineAlg, strokeWidth, fillColor, strokeColor, fillOpacity, strokeOpacity, shapes 
+  });
   useEffect(() => {
     settingsRef.current = { lineAlg, strokeWidth, fillColor, strokeColor, fillOpacity, strokeOpacity, shapes };
   }, [lineAlg, strokeWidth, fillColor, strokeColor, fillOpacity, strokeOpacity, shapes]);
 
-  // Инициализация растеризатора и цикл отрисовки
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -62,7 +66,7 @@ export default function Editor() {
     };
   }, []);
 
-  // Создание фигур по клику
+  // Клик по холсту для создания фигур
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (selectedTool === 'select') return;
 
@@ -76,18 +80,93 @@ export default function Editor() {
 
     let newShape: Shape | null = null;
     const id = `shape_${Date.now()}`;
+    const halfSize = 50;
 
     switch (selectedTool) {
-      case 'rect':
-        newShape = new Rect({ id, w: 120, h: 80, x, y, fillStyle: fillColor, fillOpacity, strokeStyle: strokeColor, strokeOpacity, strokeWidth });
-        break;
       case 'line':
-        newShape = new Line({ id, x1: -60, y1: -40, x2: 60, y2: 40, x, y, strokeStyle: strokeColor, strokeOpacity, strokeWidth });
+        newShape = new Line({
+          id,
+          x1: -60, y1: -40, // начало относительно центра
+          x2: 60, y2: 40,   // конец относительно центра
+          x, y,             // позиция на холсте
+          strokeStyle: strokeColor,
+          strokeOpacity,
+          strokeWidth
+        });
+        break;
+      case 'rect':
+        newShape = new Rect({ 
+          id, w: 100, h: 100, x, y, 
+          fillStyle: fillColor, fillOpacity, 
+          strokeStyle: strokeColor, strokeOpacity, strokeWidth 
+        });
         break;
       case 'oval':
-        newShape = new Oval({ id, rx: 60, ry: 40, x, y, fillStyle: fillColor, fillOpacity, strokeStyle: strokeColor, strokeOpacity, strokeWidth });
+        newShape = new Oval({ 
+          id, rx: 60, ry: 60, x, y, 
+          fillStyle: fillColor, fillOpacity, 
+          strokeStyle: strokeColor, strokeOpacity, strokeWidth 
+        });
         break;
-    }
+      case 'triangle':
+        newShape = new Triangle({ 
+          id,
+          p1: { x: 0, y: -60 },
+          p2: { x: -50, y: 40 },
+          p3: { x: 50, y: 40 },
+          x, y,
+          fillStyle: fillColor, fillOpacity, 
+          strokeStyle: strokeColor, strokeOpacity, strokeWidth 
+        });
+        break;
+      case 'quad':
+
+        newShape = new QuadraticBezier({
+          id,
+          p0: { x: -60, y: -40 },
+          p1: { x: 60, y: -80 }, // Контрольная точка выше
+          p2: { x: 60, y: 40 },
+          x, y,
+          strokeStyle: strokeColor, strokeOpacity, strokeWidth
+        });
+        break;
+      case 'cubic':
+        newShape = new CubicBezier({
+          id,
+          p0: { x: -60, y: -40 },
+          p1: { x: -20, y: -80 },
+          p2: { x: 20, y: 80 },
+          p3: { x: 60, y: -40 },
+          x, y,
+          strokeStyle: strokeColor, strokeOpacity, strokeWidth
+        });
+        break;
+
+        case 'path':
+        const knotAnchors = [
+          { x: -50, y: -60 },
+          { x: 50, y: -60 },
+          { x: 70, y: 10 },
+          { x: -30, y: 20 },
+          { x: -60, y: 40 },
+          { x: 30, y: 70 },
+          { x: 60, y: -20 }
+        ];
+
+        newShape = new PathBezier({
+          id,
+          anchors: knotAnchors,
+          mode: 'catmull',
+          closed: true,
+          x, y,
+          fillStyle: fillColor,
+          fillOpacity: fillOpacity,
+          strokeStyle: strokeColor,
+          strokeOpacity: strokeOpacity,
+          strokeWidth: strokeWidth
+        });
+        break;
+      }
 
     if (newShape) {
       setShapes(prev => [...prev, newShape]);
@@ -95,7 +174,6 @@ export default function Editor() {
     }
   };
 
-  const clearShapes = () => setShapes([]);
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="h-screen flex flex-col bg-slate-900 text-white overflow-hidden">
@@ -106,7 +184,7 @@ export default function Editor() {
         </button>
         <span className="font-semibold text-lg">Редактор проекта #{id ?? 'new'}</span>
         <div className="flex items-center gap-2">
-          <button onClick={clearShapes} className="text-xs text-slate-400 hover:text-white px-2 py-1 rounded hover:bg-slate-700 transition-colors">Очистить</button>
+          <button onClick={() => setShapes([])} className="text-xs text-slate-400 hover:text-white px-2 py-1 rounded hover:bg-slate-700 transition-colors">Очистить</button>
           <button onClick={() => navigate('/', { replace: true })} className="flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white px-4 py-1.5 rounded text-sm transition-colors font-medium">
             <Save size={16} /> <span>Сохранить</span>
           </button>
@@ -115,11 +193,17 @@ export default function Editor() {
 
       <div className="flex flex-1 overflow-hidden">
         {/* Левая панель */}
-        <aside className="w-16 bg-slate-800 border-r border-slate-700 flex flex-col items-center py-4 gap-4 flex-shrink-0">
+        <aside className="w-16 bg-slate-800 border-r border-slate-700 flex flex-col items-center py-2 gap-2 flex-shrink-0 overflow-y-auto">
           <ToolButton icon={<MousePointer2 />} active={selectedTool === 'select'} onClick={() => setSelectedTool('select')} title="Выбор" />
-          <ToolButton icon={<Square />} active={selectedTool === 'rect'} onClick={() => setSelectedTool('rect')} title="Прямоугольник" />
           <ToolButton icon={<LineIcon />} active={selectedTool === 'line'} onClick={() => setSelectedTool('line')} title="Линия" />
+          <ToolButton icon={<Square />} active={selectedTool === 'rect'} onClick={() => setSelectedTool('rect')} title="Прямоугольник" />
           <ToolButton icon={<CircleIcon />} active={selectedTool === 'oval'} onClick={() => setSelectedTool('oval')} title="Овал" />
+          <div className="w-8 h-[1px] bg-slate-700 my-1"></div>
+          {/* Новые инструменты */}
+          <ToolButton icon={<TriangleIcon />} active={selectedTool === 'triangle'} onClick={() => setSelectedTool('triangle')} title="Треугольник" />
+          <ToolButton icon={<CurveIcon />} active={selectedTool === 'quad'} onClick={() => setSelectedTool('quad')} title="Quad Bezier" />
+          <ToolButton icon={<CurveIcon className="rotate-180" />} active={selectedTool === 'cubic'} onClick={() => setSelectedTool('cubic')} title="Cubic Bezier" />
+          <ToolButton icon={<PathIcon />} active={selectedTool === 'path'} onClick={() => setSelectedTool('path')} title="Path (Catmull)" />
         </aside>
 
         {/* Холст */}
@@ -134,7 +218,6 @@ export default function Editor() {
         <aside className="w-72 bg-slate-800 border-l border-slate-700 p-4 flex-shrink-0 overflow-y-auto">
           <h2 className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-4">Параметры</h2>
           <div className="space-y-5">
-            {/* Алгоритм */}
             <div>
               <label className="text-xs text-slate-500 mb-1 block">Алгоритм линий</label>
               <div className="flex bg-slate-900 rounded-lg p-1">
@@ -145,32 +228,18 @@ export default function Editor() {
                 ))}
               </div>
             </div>
-
-            {/* Толщина */}
             <div>
-              <div className="flex justify-between text-xs text-slate-500 mb-1">
-                <span>Толщина контура</span><span>{strokeWidth}px</span>
-              </div>
+              <div className="flex justify-between text-xs text-slate-500 mb-1"><span>Толщина</span><span>{strokeWidth}px</span></div>
               <input type="range" min="1" max="10" step="1" value={strokeWidth} onChange={(e) => setStrokeWidth(Number(e.target.value))} className="w-full accent-blue-500 cursor-pointer" />
             </div>
-
-            {/* Прозрачность заливки */}
             <div>
-              <div className="flex justify-between text-xs text-slate-500 mb-1">
-                <span>Прозрачность заливки</span><span>{Math.round(fillOpacity * 100)}%</span>
-              </div>
+              <div className="flex justify-between text-xs text-slate-500 mb-1"><span>Прозрачность заливки</span><span>{Math.round(fillOpacity * 100)}%</span></div>
               <input type="range" min="0" max="1" step="0.05" value={fillOpacity} onChange={(e) => setFillOpacity(Number(e.target.value))} className="w-full accent-blue-500 cursor-pointer" />
             </div>
-
-            {/* Прозрачность контура */}
-            <div>
-              <div className="flex justify-between text-xs text-slate-500 mb-1">
-                <span>Прозрачность контура</span><span>{Math.round(strokeOpacity * 100)}%</span>
-              </div>
+             <div>
+              <div className="flex justify-between text-xs text-slate-500 mb-1"><span>Прозрачность контура</span><span>{Math.round(strokeOpacity * 100)}%</span></div>
               <input type="range" min="0" max="1" step="0.05" value={strokeOpacity} onChange={(e) => setStrokeOpacity(Number(e.target.value))} className="w-full accent-blue-500 cursor-pointer" />
             </div>
-
-            {/* Цвета */}
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="text-xs text-slate-500 mb-1 block">Заливка</label>
