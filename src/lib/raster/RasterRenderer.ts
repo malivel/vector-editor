@@ -179,11 +179,13 @@ export class RasterRenderer {
     }
   }
 
-  private drawHSpan(y: number, x0: number, x1: number, color: RGBA) {
+    private drawHSpan(y: number, x0: number, x1: number, color: RGBA) {
     const yInt = Math.round(y);
     let xStart = Math.max(0, Math.round(Math.min(x0, x1)));
     let xEnd = Math.min(this.width - 1, Math.round(Math.max(x0, x1)));
-    for (let x = xStart; x <= xEnd; x++) this.setPixel(x, yInt, color);
+    for (let x = xStart; x <= xEnd; x++) {
+      this.blendPixel(x, yInt, color);
+    }
   }
 
   fillCircle(cx: number, cy: number, radius: number, color: RGBA) {
