@@ -35,49 +35,72 @@ export class PathBezier extends Shape {
   }
 
   private getFlattenedPoints(stepsPerSegment = 20): Point2D[] {
+  if (this.anchors.length < 2) return [...this.anchors];
+
+  const result: Point2D[] = [];
+
+  if (this.mode === 'polyline') {
+    return [...this.anchors];
+  } 
+  else if (this.mode === 'catmull') {
     if (this.anchors.length < 2) return [...this.anchors];
+    const pts = this.closed 
+      ? [
+          this.anchors[this.anchors.length - 1],
+          ...this.anchors,
+          this.anchors[0],
+          this.anchors[1]
+        ]
+      : this.anchors;
 
-    const result: Point2D[] = [];
+    const segmentCount = this.closed ? this.anchors.length : pts.length - 3;
+    const startIndex = this.closed ? 0 : 0;
 
-    if (this.mode === 'polyline') {
-      return [...this.anchors];
-    } 
-    else if (this.mode === 'catmull') {
-      const pts = this.closed ? [...this.anchors, this.anchors[0], this.anchors[1]] : this.anchors;
+    for (let i = startIndex; i < startIndex + segmentCount; i++) {
+      const p0 = pts[i];
+      const p1 = pts[i + 1];
+      const p2 = pts[i + 2];
+      const p3 = pts[i + 3];
+
+      const [cp0, cp1, cp2, cp3] = this.catmullToCubic(p0, p1, p2, p3);
       
-      for (let i = 0; i < pts.length - 3; i++) {
-        const [p0, p1, p2, p3] = this.catmullToCubic(pts[i], pts[i+1], pts[i+2], pts[i+3]);
-        for (let t = 0; t <= 1; t += 1 / stepsPerSegment) {
-           const mt = 1 - t;
-           result.push({
-             x: mt*mt*mt*p0.x + 3*mt*mt*t*p1.x + 3*mt*t*t*p2.x + t*t*t*p3.x,
-             y: mt*mt*mt*p0.y + 3*mt*mt*t*p1.y + 3*mt*t*t*p2.y + t*t*t*p3.y
-           });
-        }
+
+      for (let t = 0; t <= 1; t += 1 / stepsPerSegment) {
+        const mt = 1 - t;
+        result.push({
+          x: mt*mt*mt*cp0.x + 3*mt*mt*t*cp1.x + 3*mt*t*t*cp2.x + t*t*t*cp3.x,
+          y: mt*mt*mt*cp0.y + 3*mt*mt*t*cp1.y + 3*mt*t*t*cp2.y + t*t*t*cp3.y
+        });
       }
-      if (this.closed) result.push(this.anchors[0]);
-      else result.push(this.anchors[this.anchors.length - 1]);
-    } 
-    else if (this.mode === 'bezier') {
-      for (let i = 0; i < this.anchors.length - 3; i += 3) {
-        const p0 = this.anchors[i];
-        const p1 = this.anchors[i+1];
-        const p2 = this.anchors[i+2];
-        const p3 = this.anchors[i+3];
-        
-        for (let t = 0; t <= 1; t += 1 / stepsPerSegment) {
-           const mt = 1 - t;
-           result.push({
-             x: mt*mt*mt*p0.x + 3*mt*mt*t*p1.x + 3*mt*t*t*p2.x + t*t*t*p3.x,
-             y: mt*mt*mt*p0.y + 3*mt*mt*t*p1.y + 3*mt*t*t*p2.y + t*t*t*p3.y
-           });
-        }
+    }
+    
+
+    if (this.closed && result.length > 0) {
+    }
+  } 
+  else if (this.mode === 'bezier') {
+    // Цепочка кубических Безье
+    for (let i = 0; i < this.anchors.length - 3; i += 3) {
+      const p0 = this.anchors[i];
+      const p1 = this.anchors[i+1];
+      const p2 = this.anchors[i+2];
+      const p3 = this.anchors[i+3];
+      
+      for (let t = 0; t <= 1; t += 1 / stepsPerSegment) {
+        const mt = 1 - t;
+        result.push({
+          x: mt*mt*mt*p0.x + 3*mt*mt*t*p1.x + 3*mt*t*t*p2.x + t*t*t*p3.x,
+          y: mt*mt*mt*p0.y + 3*mt*mt*t*p1.y + 3*mt*t*t*p2.y + t*t*t*p3.y
+        });
       }
+    }
+    if (!this.closed && this.anchors.length > 0) {
       result.push(this.anchors[this.anchors.length - 1]);
     }
-
-    return result;
   }
+
+  return result;
+}
 
   getLocalBounds(): Bounds {
     const pts = this.getFlattenedPoints();
