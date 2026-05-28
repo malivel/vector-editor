@@ -5,8 +5,6 @@ import { mat3 } from '../lib/math/mat3';
 import { QuadraticBezier, CubicBezier, PathBezier } from '../lib/shapes';
 
 export type InteractionMode = 'idle' | 'dragging' | 'resizing' | 'rotating' | 'editing_point';
-
-// 🔥 ИСПРАВЛЕНО: добавлен 'rotate' в тип
 export type ResizeHandle = 
   | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' 
   | 'top' | 'bottom' | 'left' | 'right' 
@@ -62,14 +60,12 @@ export function useInteraction(
     return shapesRef.current.find(s => s.id === id);
   };
 
-  // 🔥 ИСПРАВЛЕНО: проверка на наличие методов getControlPoints
   const getControlPointAt = (x: number, y: number, shape: Shape): number | null => {
     // Проверяем, является ли фигура кривой
     if (!(shape instanceof QuadraticBezier || shape instanceof CubicBezier || shape instanceof PathBezier)) {
       return null;
     }
     
-    // TypeScript теперь знает, что это кривая
     const ctrlPts = shape.getControlPoints().map(p => shape.transformPointToDevice(p.x, p.y));
     for (let i = 0; i < ctrlPts.length; i++) {
       if (Math.hypot(x - ctrlPts[i].x, y - ctrlPts[i].y) < 10) {
@@ -93,14 +89,12 @@ export function useInteraction(
 
     const tolerance = 10;
 
-    // Ручка поворота
     const localRotatePoint = { x: (lb.minX + lb.maxX) / 2, y: lb.minY - 25 };
     const screenRotatePoint = shape.transformPointToDevice(localRotatePoint.x, localRotatePoint.y);
     if (Math.hypot(x - screenRotatePoint.x, y - screenRotatePoint.y) < tolerance + 5) {
       return 'rotate'; // 🔥 Теперь это валидное значение
     }
 
-    // Ручки ресайза
     const handles = [
       { x: screenCorners[0].x, y: screenCorners[0].y, type: 'top-left' as const },
       { x: midpoints[0].x, y: midpoints[0].y, type: 'top' as const },
@@ -142,7 +136,6 @@ export function useInteraction(
 
     const selectedShape = getShapeById(selectedId);
     if (selectedShape) {
-      // 1. Проверка контрольной точки
       const ctrlIdx = getControlPointAt(pos.x, pos.y, selectedShape);
       if (ctrlIdx !== null) {
         interact.mode = 'editing_point';
@@ -155,11 +148,10 @@ export function useInteraction(
         return;
       }
 
-      // 2. Проверка ручки
       const handle = getHandleAt(pos.x, pos.y, selectedShape);
       if (handle === 'rotate') {
         interact.mode = 'rotating';
-        interact.handleType = 'rotate'; // 🔥 Теперь OK
+        interact.handleType = 'rotate';
         interact.shapeId = selectedShape.id;
         const m = selectedShape.transform;
         interact.startRotation = Math.atan2(m[1], m[0]);
@@ -177,7 +169,6 @@ export function useInteraction(
       }
     }
 
-    // 3. Проверка тела фигуры
     const hitShape = getShapeAt(pos.x, pos.y);
     if (hitShape) {
       interact.mode = 'dragging';
@@ -236,7 +227,6 @@ export function useInteraction(
     }
     else if (interact.mode === 'editing_point' && interact.controlPointIndex !== null && interact.startLocalPoint) {
       const newLocal = shape.transformPointToLocal(pos.x, pos.y);
-      // 🔥 ИСПРАВЛЕНО: проверка наличия метода
       if ('setControlPoint' in shape && typeof shape.setControlPoint === 'function') {
         shape.setControlPoint(interact.controlPointIndex, newLocal);
       }
