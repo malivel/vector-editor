@@ -112,4 +112,11 @@ export class CubicBezier extends Shape {
   toJSON(): any {
     return { type: 'CubicBezier', id: this.id, p0: this.p0, p1: this.p1, p2: this.p2, p3: this.p3, transform: this.transform, strokeStyle: this.strokeStyle, strokeWidth: this.strokeWidth, strokeOpacity: this.strokeOpacity };
   }
+    getControlPoints(): Point2D[] { return [this.p0, this.p1, this.p2, this.p3]; }
+  setControlPoint(idx: number, local: Point2D): void {
+    if (idx === 0) this.p0 = local;
+    if (idx === 1) this.p1 = local;
+    if (idx === 2) this.p2 = local;
+    if (idx === 3) this.p3 = local;
+  }
 }

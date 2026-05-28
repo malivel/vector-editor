@@ -8,6 +8,8 @@ import {
 } from 'lucide-react';
 import { RasterRenderer, hexToRGBA, type LineAlg } from '../lib/raster/RasterRenderer';
 import { Shape, Rect, Line, Oval, Triangle, QuadraticBezier, CubicBezier, PathBezier } from '../lib/shapes';
+import { useInteraction } from '../hooks/useInteraction';
+import { drawSelectionUI } from '../lib/shapes/ShapeUtils';
 
 export default function Editor() {
   const { id } = useParams();
@@ -15,24 +17,36 @@ export default function Editor() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const rendererRef = useRef<RasterRenderer | null>(null);
 
-  // Состояния UI
   const [lineAlg, setLineAlg] = useState<LineAlg>('bresenham');
   const [strokeWidth, setStrokeWidth] = useState(3);
   const [fillColor, setFillColor] = useState('#3b82f6');
   const [strokeColor, setStrokeColor] = useState('#000000');
   const [fillOpacity, setFillOpacity] = useState(1);
   const [strokeOpacity, setStrokeOpacity] = useState(1);
-  
-  const [selectedTool, setSelectedTool] = useState<'select' | 'line' | 'rect' | 'oval' | 'triangle' | 'quad' | 'cubic' | 'path'>('select');
+  const [selectedTool, setSelectedTool] = useState<'select' | 'rect' | 'line' | 'oval' | 'triangle' | 'quad' | 'cubic' | 'path'>('select');
 
   const [shapes, setShapes] = useState<Shape[]>([]);
 
-  const settingsRef = useRef({ 
-    lineAlg, strokeWidth, fillColor, strokeColor, fillOpacity, strokeOpacity, shapes 
-  });
+  const { 
+    selectedId, 
+    setSelectedId, 
+    handlePointerDown, 
+    handlePointerMove, 
+    handlePointerUp,
+    getIsDragging,
+    resetDraggingFlag
+  } = useInteraction(shapes, setShapes);
+
+  const shapesRef = useRef(shapes);
+  const selectedIdRef = useRef(selectedId);
+
+  useEffect(() => { shapesRef.current = shapes; }, [shapes]);
+  useEffect(() => { selectedIdRef.current = selectedId; }, [selectedId]);
+
+  const settingsRef = useRef({ lineAlg, strokeWidth, fillColor, strokeColor, fillOpacity, strokeOpacity });
   useEffect(() => {
-    settingsRef.current = { lineAlg, strokeWidth, fillColor, strokeColor, fillOpacity, strokeOpacity, shapes };
-  }, [lineAlg, strokeWidth, fillColor, strokeColor, fillOpacity, strokeOpacity, shapes]);
+    settingsRef.current = { lineAlg, strokeWidth, fillColor, strokeColor, fillOpacity, strokeOpacity };
+  }, [lineAlg, strokeWidth, fillColor, strokeColor, fillOpacity, strokeOpacity]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -40,151 +54,109 @@ export default function Editor() {
 
     const renderer = new RasterRenderer(canvas);
     rendererRef.current = renderer;
+    const ctx = canvas.getContext('2d')!;
 
     let raf: number;
     const frame = () => {
       const r = rendererRef.current;
-      if (!r) return;
+      if (!r || !canvas) return;
 
       const s = settingsRef.current;
       r.setLineAlgorithm(s.lineAlg);
       r.beginFrame(true);
 
-      // Отрисовка всех фигур
-      for (const shape of s.shapes) {
+      for (const shape of shapesRef.current) {
         shape.drawRaster(r);
       }
-
       r.commit();
+
+      const currentId = selectedIdRef.current;
+      if (currentId) {
+        const shape = shapesRef.current.find(sh => sh.id === currentId);
+        if (shape) drawSelectionUI(ctx, shape);
+      }
+
       raf = requestAnimationFrame(frame);
     };
 
     raf = requestAnimationFrame(frame);
-    return () => {
-      cancelAnimationFrame(raf);
-      renderer.dispose();
-    };
+    return () => cancelAnimationFrame(raf);
   }, []);
 
-  // Клик по холсту для создания фигур
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (selectedTool === 'select') return;
-
+    if (getIsDragging() || selectedTool === 'select') {
+      resetDraggingFlag();
+      return;
+    }
+    
     const canvas = canvasRef.current;
     if (!canvas) return;
-
     const rect = canvas.getBoundingClientRect();
     const dpr = window.devicePixelRatio || 1;
     const x = (e.clientX - rect.left) * dpr;
     const y = (e.clientY - rect.top) * dpr;
-
+    
     let newShape: Shape | null = null;
     const id = `shape_${Date.now()}`;
-    const halfSize = 50;
+    const s = settingsRef.current;
 
     switch (selectedTool) {
-      case 'line':
-        newShape = new Line({
-          id,
-          x1: -60, y1: -40, // начало относительно центра
-          x2: 60, y2: 40,   // конец относительно центра
-          x, y,             // позиция на холсте
-          strokeStyle: strokeColor,
-          strokeOpacity,
-          strokeWidth
-        });
-        break;
-      case 'rect':
-        newShape = new Rect({ 
-          id, w: 100, h: 100, x, y, 
-          fillStyle: fillColor, fillOpacity, 
-          strokeStyle: strokeColor, strokeOpacity, strokeWidth 
-        });
-        break;
-      case 'oval':
-        newShape = new Oval({ 
-          id, rx: 60, ry: 60, x, y, 
-          fillStyle: fillColor, fillOpacity, 
-          strokeStyle: strokeColor, strokeOpacity, strokeWidth 
-        });
-        break;
-      case 'triangle':
-        newShape = new Triangle({ 
-          id,
-          p1: { x: 0, y: -60 },
-          p2: { x: -50, y: 40 },
-          p3: { x: 50, y: 40 },
-          x, y,
-          fillStyle: fillColor, fillOpacity, 
-          strokeStyle: strokeColor, strokeOpacity, strokeWidth 
-        });
-        break;
-      case 'quad':
-
-        newShape = new QuadraticBezier({
-          id,
-          p0: { x: -60, y: -40 },
-          p1: { x: 60, y: -80 }, // Контрольная точка выше
-          p2: { x: 60, y: 40 },
-          x, y,
-          strokeStyle: strokeColor, strokeOpacity, strokeWidth
-        });
-        break;
-      case 'cubic':
-        newShape = new CubicBezier({
-          id,
-          p0: { x: -60, y: -40 },
-          p1: { x: -20, y: -80 },
-          p2: { x: 20, y: 80 },
-          p3: { x: 60, y: -40 },
-          x, y,
-          strokeStyle: strokeColor, strokeOpacity, strokeWidth
-        });
-        break;
-
-        case 'path':
-        const knotAnchors = [
-          { x: -50, y: -60 },
-          { x: 50, y: -60 },
-          { x: 70, y: 10 },
-          { x: -30, y: 20 },
-          { x: -60, y: 40 },
-          { x: 30, y: 70 },
-          { x: 60, y: -20 }
-        ];
-
-        newShape = new PathBezier({
-          id,
-          anchors: knotAnchors,
-          mode: 'catmull',
-          closed: true,
-          x, y,
-          fillStyle: fillColor,
-          fillOpacity: fillOpacity,
-          strokeStyle: strokeColor,
-          strokeOpacity: strokeOpacity,
-          strokeWidth: strokeWidth
-        });
+      case 'rect': newShape = new Rect({ id, w: 100, h: 100, x, y, fillStyle: s.fillColor, fillOpacity: s.fillOpacity, strokeStyle: s.strokeColor, strokeOpacity: s.strokeOpacity, strokeWidth: s.strokeWidth }); break;
+      case 'line': newShape = new Line({ id, x1: -60, y1: -40, x2: 60, y2: 40, x, y, strokeStyle: s.strokeColor, strokeOpacity: s.strokeOpacity, strokeWidth: s.strokeWidth }); break;
+      case 'oval': newShape = new Oval({ id, rx: 60, ry: 60, x, y, fillStyle: s.fillColor, fillOpacity: s.fillOpacity, strokeStyle: s.strokeColor, strokeOpacity: s.strokeOpacity, strokeWidth: s.strokeWidth }); break;
+      case 'triangle': newShape = new Triangle({ id, p1: { x: 0, y: -60 }, p2: { x: -50, y: 40 }, p3: { x: 50, y: 40 }, x, y, fillStyle: s.fillColor, fillOpacity: s.fillOpacity, strokeStyle: s.strokeColor, strokeOpacity: s.strokeOpacity, strokeWidth: s.strokeWidth }); break;
+      case 'quad': newShape = new QuadraticBezier({ id, p0: { x: -60, y: -40 }, p1: { x: 60, y: -80 }, p2: { x: 60, y: 40 }, x, y, strokeStyle: s.strokeColor, strokeOpacity: s.strokeOpacity, strokeWidth: s.strokeWidth }); break;
+      case 'cubic': newShape = new CubicBezier({ id, p0: { x: -60, y: -40 }, p1: { x: -20, y: -80 }, p2: { x: 20, y: 80 }, p3: { x: 60, y: -40 }, x, y, strokeStyle: s.strokeColor, strokeOpacity: s.strokeOpacity, strokeWidth: s.strokeWidth }); break;
+      case 'path': {
+        const knotAnchors = [{ x: -50, y: -60 }, { x: 50, y: -60 }, { x: 70, y: 10 }, { x: -30, y: 20 }, { x: -60, y: 40 }, { x: 30, y: 70 }, { x: 60, y: -20 }];
+        newShape = new PathBezier({ id, anchors: knotAnchors, mode: 'catmull', closed: true, x, y, fillStyle: s.fillColor, fillOpacity: s.fillOpacity, strokeStyle: s.strokeColor, strokeOpacity: s.strokeOpacity, strokeWidth: s.strokeWidth });
         break;
       }
-
+    }
     if (newShape) {
       setShapes(prev => [...prev, newShape]);
       setSelectedTool('select');
+      setSelectedId(newShape.id);
     }
   };
 
+  const deleteSelected = () => {
+    if (selectedId) {
+      setShapes(prev => prev.filter(s => s.id !== selectedId));
+      setSelectedId(null);
+    }
+  };
+
+  const moveLayer = (direction: 'up' | 'down') => {
+    if (!selectedId) return;
+    const idx = shapes.findIndex(s => s.id === selectedId);
+    if (idx === -1) return;
+    
+    const newShapes = [...shapes];
+    if (direction === 'up' && idx < shapes.length - 1) {
+      [newShapes[idx], newShapes[idx + 1]] = [newShapes[idx + 1], newShapes[idx]];
+    } else if (direction === 'down' && idx > 0) {
+      [newShapes[idx], newShapes[idx - 1]] = [newShapes[idx - 1], newShapes[idx]];
+    }
+    setShapes(newShapes);
+  };
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="h-screen flex flex-col bg-slate-900 text-white overflow-hidden">
-      {/* Хедер */}
       <header className="h-14 flex items-center justify-between px-4 bg-slate-800 border-b border-slate-700 flex-shrink-0">
         <button onClick={() => navigate(-1)} className="flex items-center gap-2 text-slate-400 hover:text-white px-3 py-1.5 rounded hover:bg-slate-700 transition-colors">
           <ArrowLeft size={20} /> <span>Назад</span>
         </button>
-        <span className="font-semibold text-lg">Редактор проекта #{id ?? 'new'}</span>
+        <span className="font-semibold text-lg">Редактор #{id ?? 'new'}</span>
         <div className="flex items-center gap-2">
           <button onClick={() => setShapes([])} className="text-xs text-slate-400 hover:text-white px-2 py-1 rounded hover:bg-slate-700 transition-colors">Очистить</button>
+          {selectedId && (
+            <>
+              <button onClick={deleteSelected} className="text-xs text-red-400 hover:text-red-300 px-2 py-1 rounded hover:bg-slate-700 transition-colors">Удалить</button>
+              <button onClick={() => moveLayer('up')} className="text-xs text-blue-400 hover:text-blue-300 px-2 py-1 rounded hover:bg-slate-700 transition-colors">↑ Слой</button>
+              <button onClick={() => moveLayer('down')} className="text-xs text-blue-400 hover:text-blue-300 px-2 py-1 rounded hover:bg-slate-700 transition-colors">↓ Слой</button>
+            </>
+          )}
           <button onClick={() => navigate('/', { replace: true })} className="flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white px-4 py-1.5 rounded text-sm transition-colors font-medium">
             <Save size={16} /> <span>Сохранить</span>
           </button>
@@ -192,29 +164,31 @@ export default function Editor() {
       </header>
 
       <div className="flex flex-1 overflow-hidden">
-        {/* Левая панель */}
         <aside className="w-16 bg-slate-800 border-r border-slate-700 flex flex-col items-center py-2 gap-2 flex-shrink-0 overflow-y-auto">
           <ToolButton icon={<MousePointer2 />} active={selectedTool === 'select'} onClick={() => setSelectedTool('select')} title="Выбор" />
-          <ToolButton icon={<LineIcon />} active={selectedTool === 'line'} onClick={() => setSelectedTool('line')} title="Линия" />
           <ToolButton icon={<Square />} active={selectedTool === 'rect'} onClick={() => setSelectedTool('rect')} title="Прямоугольник" />
+          <ToolButton icon={<LineIcon />} active={selectedTool === 'line'} onClick={() => setSelectedTool('line')} title="Линия" />
           <ToolButton icon={<CircleIcon />} active={selectedTool === 'oval'} onClick={() => setSelectedTool('oval')} title="Овал" />
           <div className="w-8 h-[1px] bg-slate-700 my-1"></div>
-          {/* Новые инструменты */}
           <ToolButton icon={<TriangleIcon />} active={selectedTool === 'triangle'} onClick={() => setSelectedTool('triangle')} title="Треугольник" />
           <ToolButton icon={<CurveIcon />} active={selectedTool === 'quad'} onClick={() => setSelectedTool('quad')} title="Quad Bezier" />
           <ToolButton icon={<CurveIcon className="rotate-180" />} active={selectedTool === 'cubic'} onClick={() => setSelectedTool('cubic')} title="Cubic Bezier" />
           <ToolButton icon={<PathIcon />} active={selectedTool === 'path'} onClick={() => setSelectedTool('path')} title="Path (Catmull)" />
         </aside>
 
-        {/* Холст */}
         <main className="flex-1 bg-slate-950 flex items-center justify-center overflow-hidden relative">
-          <canvas ref={canvasRef} className="block cursor-crosshair" style={{ width: '100%', height: '100%' }} onClick={handleCanvasClick} />
-          <div className="absolute bottom-4 left-4 text-xs text-slate-500 bg-slate-900/80 px-2 py-1 rounded pointer-events-none">
-            {selectedTool === 'select' ? `Фигур: ${shapes.length}` : `Кликните для создания: ${selectedTool}`}
-          </div>
+          <canvas 
+            ref={canvasRef} 
+            className="block cursor-crosshair" 
+            style={{ width: '100%', height: '100%' }} 
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerLeave={handlePointerUp}
+            onClick={handleCanvasClick}
+          />
         </main>
 
-        {/* Правая панель */}
         <aside className="w-72 bg-slate-800 border-l border-slate-700 p-4 flex-shrink-0 overflow-y-auto">
           <h2 className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-4">Параметры</h2>
           <div className="space-y-5">
@@ -256,6 +230,12 @@ export default function Editor() {
                 </div>
               </div>
             </div>
+            {selectedId && (
+              <div className="pt-4 border-t border-slate-700">
+                <p className="text-xs text-slate-400 mb-2">Выбран объект: <span className="text-slate-200 font-mono">{selectedId.slice(0, 12)}...</span></p>
+                <p className="text-xs text-slate-500">Порядок слоёв: {shapes.findIndex(s => s.id === selectedId) + 1} из {shapes.length}</p>
+              </div>
+            )}
           </div>
         </aside>
       </div>

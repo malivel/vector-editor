@@ -136,14 +136,33 @@ export class PathBezier extends Shape {
     }
   }
 
-  hitTest(px: number, py: number): boolean {
-    if (this.closed) {
+    // Проверка попадания точки внутрь полигона (алгоритм Ray Casting)
+  private isPointInPolygon(px: number, py: number, polygon: Point2D[]): boolean {
+    let inside = false;
+    for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+      const xi = polygon[i].x, yi = polygon[i].y;
+      const xj = polygon[j].x, yj = polygon[j].y;
+      const intersect = ((yi > py) !== (yj > py)) &&
+          (px < (xj - xi) * (py - yi) / (yj - yi) + xi);
+      if (intersect) inside = !inside;
     }
+    return inside;
+  }
 
+  hitTest(px: number, py: number): boolean {
     const l = this.transformPointToLocal(px, py);
     const pts = this.getFlattenedPoints();
-    const threshold = (this.strokeWidth / 2) + 5;
+    if (pts.length < 2) return false;
 
+    // 1. Проверка попадания внутрь залитой области (только для замкнутых путей)
+    if (this.closed && this.isPointInPolygon(l.x, l.y, pts)) {
+      return true;
+    }
+
+    // 2. Проверка попадания на контур (обводку) с допуском
+    const threshold = (this.strokeWidth / 2) + 5;
+    
+    // Проверяем все сегменты ломаной
     for (let i = 0; i < pts.length - 1; i++) {
       const A = pts[i];
       const B = pts[i + 1];
@@ -158,9 +177,25 @@ export class PathBezier extends Shape {
       const distSq = (l.x - closestX) ** 2 + (l.y - closestY) ** 2;
       if (distSq <= threshold * threshold) return true;
     }
+
+    // Для замкнутых путей проверяем замыкающий сегмент (последняя точка -> первая)
+    if (this.closed && pts.length > 2) {
+      const A = pts[pts.length - 1];
+      const B = pts[0];
+      const dx = B.x - A.x;
+      const dy = B.y - A.y;
+      const lenSq = dx * dx + dy * dy;
+      if (lenSq > 0) {
+        const t = Math.max(0, Math.min(1, ((l.x - A.x) * dx + (l.y - A.y) * dy) / lenSq));
+        const closestX = A.x + t * dx;
+        const closestY = A.y + t * dy;
+        const distSq = (l.x - closestX) ** 2 + (l.y - closestY) ** 2;
+        if (distSq <= threshold * threshold) return true;
+      }
+    }
+
     return false;
   }
-
   resizeFromDeviceAABB(minX: number, minY: number, maxX: number, maxY: number): void {
      const b = this.getLocalBounds();
      const w = maxX - minX;
@@ -190,5 +225,9 @@ export class PathBezier extends Shape {
       fillStyle: this.fillStyle, fillOpacity: this.fillOpacity, 
       strokeStyle: this.strokeStyle, strokeWidth: this.strokeWidth, strokeOpacity: this.strokeOpacity 
     };
+  }
+    getControlPoints(): Point2D[] { return [...this.anchors]; }
+  setControlPoint(idx: number, local: Point2D): void {
+    if (idx >= 0 && idx < this.anchors.length) this.anchors[idx] = local;
   }
 }
