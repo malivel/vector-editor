@@ -42,8 +42,13 @@ export class Line extends Shape {
   }
 
   resizeFromDeviceAABB(minX: number, minY: number, maxX: number, maxY: number): void {
-    this.x1 = minX; this.y1 = minY; this.x2 = maxX; this.y2 = maxY;
-  }
+  const localStart = this.transformPointToLocal(minX, minY);
+  const localEnd = this.transformPointToLocal(maxX, maxY);
+    this.x1 = localStart.x;
+  this.y1 = localStart.y;
+  this.x2 = localEnd.x;
+  this.y2 = localEnd.y;
+}
   clone(): Shape { return new Line({ id: `${this.id}_copy`, x1: this.x1, y1: this.y1, x2: this.x2, y2: this.y2, x: this.transform[2], y: this.transform[5], strokeStyle: this.strokeStyle, strokeWidth: this.strokeWidth, strokeOpacity: this.strokeOpacity }); }
   toJSON(): any { return { type: 'Line', id: this.id, x1: this.x1, y1: this.y1, x2: this.x2, y2: this.y2, transform: this.transform, strokeStyle: this.strokeStyle, strokeWidth: this.strokeWidth, strokeOpacity: this.strokeOpacity }; }
 }

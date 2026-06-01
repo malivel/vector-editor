@@ -214,15 +214,24 @@ export function useInteraction(
       shape.setBounds(minX, minY, maxX, maxY);
     }
     else if (interact.mode === 'rotating') {
-      const b = shape.getBounds();
-      const cx = (b.minX + b.maxX) / 2;
-      const cy = (b.minY + b.maxY) / 2;
+      const lb = shape.getLocalBounds();
+      const localCenter = {
+        x: (lb.minX + lb.maxX) / 2,
+        y: (lb.minY + lb.maxY) / 2
+      };
+      const screenCenter = shape.transformPointToDevice(localCenter.x, localCenter.y);
+      const cx = screenCenter.x;
+      const cy = screenCenter.y;
       const angle = Math.atan2(pos.y - cy, pos.x - cx) + Math.PI / 2;
       const m = shape.transform;
+      const currentScaleX = Math.hypot(m[0], m[1]);
+      const currentScaleY = Math.hypot(m[3], m[4]);
       shape.transform = mat3.fromTransform(
-        m[2], m[5], angle,
-        Math.hypot(m[0], m[1]),
-        Math.hypot(m[3], m[4])
+        m[2],
+        m[5],
+        angle,
+        currentScaleX,
+        currentScaleY
       );
     }
     else if (interact.mode === 'editing_point' && interact.controlPointIndex !== null && interact.startLocalPoint) {
