@@ -1,5 +1,3 @@
-// src/lib/raster/RasterRenderer.ts
-
 export type RGBA = { r: number; g: number; b: number; a: number };
 export type LineAlg = 'bresenham' | 'wu';
 
@@ -47,13 +45,11 @@ export class RasterRenderer {
     
     window.addEventListener('resize', this._onWindowResize);
     
-    // 🔥 Отслеживаем изменение DPR (Ctrl +/-)
     this.dprMediaQuery = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
     if (this.dprMediaQuery) {
       this.dprMediaQuery.addEventListener('change', this._onDprChange);
     }
     
-    // ResizeObserver для изменения размера canvas
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(this.canvas);
     
@@ -80,7 +76,6 @@ export class RasterRenderer {
     else this.drawLineBresenham(x0, y0, x1, y1, color);
   }
 
-  // === УТИЛИТЫ ПАМЯТИ ===
   private idx(x: number, y: number): number {
     if (x < 0 || x >= this.width || y < 0 || y >= this.height) return -1;
     return (y * this.width + x) * 4;
@@ -117,14 +112,22 @@ export class RasterRenderer {
     this.buf[i+3] = clampByte(outA);
   }
 
-  resize() {
+    resize() {
     this.dpr = window.devicePixelRatio || 1;
     const cssWidth = this.canvas.clientWidth;
     const cssHeight = this.canvas.clientHeight;
+    
     this.width = Math.floor(cssWidth * this.dpr);
     this.height = Math.floor(cssHeight * this.dpr);
+
+
+    if (this.width <= 0 || this.height <= 0 || isNaN(this.width) || isNaN(this.height)) {
+      return; 
+    }
+
     this.canvas.width = this.width;
     this.canvas.height = this.height;
+    
     this.imageData = this.ctx.createImageData(this.width, this.height);
     this.buf = this.imageData.data;
     this.ctx.setTransform(1, 0, 0, 1, 0, 0);

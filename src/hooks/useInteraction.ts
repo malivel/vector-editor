@@ -8,7 +8,7 @@ export type InteractionMode = 'idle' | 'dragging' | 'resizing' | 'rotating' | 'e
 export type ResizeHandle = 
   | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' 
   | 'top' | 'bottom' | 'left' | 'right' 
-  | 'rotate'  // ← Добавлено
+  | 'rotate'
   | null;
 
 interface InteractionState {
@@ -61,7 +61,6 @@ export function useInteraction(
   };
 
   const getControlPointAt = (x: number, y: number, shape: Shape): number | null => {
-    // Проверяем, является ли фигура кривой
     if (!(shape instanceof QuadraticBezier || shape instanceof CubicBezier || shape instanceof PathBezier)) {
       return null;
     }
@@ -92,7 +91,7 @@ export function useInteraction(
     const localRotatePoint = { x: (lb.minX + lb.maxX) / 2, y: lb.minY - 25 };
     const screenRotatePoint = shape.transformPointToDevice(localRotatePoint.x, localRotatePoint.y);
     if (Math.hypot(x - screenRotatePoint.x, y - screenRotatePoint.y) < tolerance + 5) {
-      return 'rotate'; // 🔥 Теперь это валидное значение
+      return 'rotate';
     }
 
     const handles = [

@@ -220,10 +220,22 @@ export class PathBezier extends Shape {
 
   toJSON(): any {
     return { 
-      type: 'PathBezier', id: this.id, anchors: this.anchors, mode: this.mode, closed: this.closed, 
+      type: 'PathBezier', 
+      id: this.id, 
+      x: this.transform[2],
+      y: this.transform[5],
+      rotation: Math.atan2(this.transform[3], this.transform[0]),
+      scaleX: Math.hypot(this.transform[0], this.transform[3]),
+      scaleY: Math.hypot(this.transform[1], this.transform[4]),
+      anchors: this.anchors, 
+      mode: this.mode, 
+      closed: this.closed, 
       transform: this.transform, 
-      fillStyle: this.fillStyle, fillOpacity: this.fillOpacity, 
-      strokeStyle: this.strokeStyle, strokeWidth: this.strokeWidth, strokeOpacity: this.strokeOpacity 
+      fillStyle: this.fillStyle, 
+      fillOpacity: this.fillOpacity, 
+      strokeStyle: this.strokeStyle, 
+      strokeWidth: this.strokeWidth, 
+      strokeOpacity: this.strokeOpacity 
     };
   }
     getControlPoints(): Point2D[] { return [...this.anchors]; }

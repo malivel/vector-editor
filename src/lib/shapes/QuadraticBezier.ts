@@ -111,7 +111,21 @@ export class QuadraticBezier extends Shape {
     });
   }
   toJSON(): any {
-    return { type: 'QuadraticBezier', id: this.id, p0: this.p0, p1: this.p1, p2: this.p2, transform: this.transform, strokeStyle: this.strokeStyle, strokeWidth: this.strokeWidth, strokeOpacity: this.strokeOpacity };
+    return { type: 'QuadraticBezier', 
+      id: this.id, 
+      x: this.transform[2],
+      y: this.transform[5],
+      rotation: Math.atan2(this.transform[3], this.transform[0]),
+      scaleX: Math.hypot(this.transform[0], this.transform[3]),
+      scaleY: Math.hypot(this.transform[1], this.transform[4]),
+      p0: this.p0, 
+      p1: this.p1, 
+      p2: this.p2, 
+      transform: this.transform, 
+      strokeStyle: this.strokeStyle, 
+      strokeWidth: this.strokeWidth, 
+      strokeOpacity: this.strokeOpacity 
+    };
   }
     getControlPoints(): Point2D[] { return [this.p0, this.p1, this.p2]; }
   setControlPoint(idx: number, local: Point2D): void {

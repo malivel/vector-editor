@@ -74,4 +74,17 @@ export abstract class Shape {
   abstract getLocalBounds(): Bounds;
   abstract clone(): Shape;
   abstract toJSON(): any;
+
+  protected toJSONBase(): any {
+  const m = this.transform;
+  return {
+    id: this.id,
+    x: m[2], y: m[5],
+    rotation: Math.atan2(m[1], m[0]),
+    scaleX: Math.hypot(m[0], m[1]),
+    scaleY: Math.hypot(m[3], m[4]),
+    fillStyle: this.fillStyle, fillOpacity: this.fillOpacity,
+    strokeStyle: this.strokeStyle, strokeWidth: this.strokeWidth, strokeOpacity: this.strokeOpacity
+  };
+}
 }

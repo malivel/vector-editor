@@ -43,5 +43,23 @@ export class Oval extends Shape {
     this.rx = (maxX - minX) / 2; this.ry = (maxY - minY) / 2;
   }
   clone(): Shape { return new Oval({ id: `${this.id}_copy`, rx: this.rx, ry: this.ry, x: this.transform[2], y: this.transform[5], fillStyle: this.fillStyle, fillOpacity: this.fillOpacity, strokeStyle: this.strokeStyle, strokeWidth: this.strokeWidth, strokeOpacity: this.strokeOpacity }); }
-  toJSON(): any { return { type: 'Oval', id: this.id, rx: this.rx, ry: this.ry, transform: this.transform, fillStyle: this.fillStyle, fillOpacity: this.fillOpacity, strokeStyle: this.strokeStyle, strokeWidth: this.strokeWidth, strokeOpacity: this.strokeOpacity }; }
+  toJSON(): any { 
+    return { 
+      type: 'Oval', 
+      id: this.id, 
+      x: this.transform[2],
+      y: this.transform[5],
+      rotation: Math.atan2(this.transform[3], this.transform[0]),
+      scaleX: Math.hypot(this.transform[0], this.transform[3]),
+      scaleY: Math.hypot(this.transform[1], this.transform[4]),
+      rx: this.rx, 
+      ry: this.ry, 
+      transform: this.transform, 
+      fillStyle: this.fillStyle, 
+      fillOpacity: this.fillOpacity, 
+      strokeStyle: this.strokeStyle, 
+      strokeWidth: this.strokeWidth, 
+      strokeOpacity: this.strokeOpacity 
+    }; 
+  }
 }

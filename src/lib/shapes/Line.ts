@@ -50,5 +50,23 @@ export class Line extends Shape {
   this.y2 = localEnd.y;
 }
   clone(): Shape { return new Line({ id: `${this.id}_copy`, x1: this.x1, y1: this.y1, x2: this.x2, y2: this.y2, x: this.transform[2], y: this.transform[5], strokeStyle: this.strokeStyle, strokeWidth: this.strokeWidth, strokeOpacity: this.strokeOpacity }); }
-  toJSON(): any { return { type: 'Line', id: this.id, x1: this.x1, y1: this.y1, x2: this.x2, y2: this.y2, transform: this.transform, strokeStyle: this.strokeStyle, strokeWidth: this.strokeWidth, strokeOpacity: this.strokeOpacity }; }
+  toJSON(): any { 
+    return { 
+      type: 'Line', 
+      id: this.id, 
+      x: this.transform[2],
+      y: this.transform[5],
+      rotation: Math.atan2(this.transform[3], this.transform[0]),
+      scaleX: Math.hypot(this.transform[0], this.transform[3]),
+      scaleY: Math.hypot(this.transform[1], this.transform[4]),
+      x1: this.x1, 
+      y1: this.y1, 
+      x2: this.x2, 
+      y2: this.y2, 
+      transform: this.transform, 
+      strokeStyle: this.strokeStyle, 
+      strokeWidth: this.strokeWidth, 
+      strokeOpacity: this.strokeOpacity 
+    }; 
+  }
 }

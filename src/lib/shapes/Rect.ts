@@ -51,5 +51,21 @@ export class Rect extends Shape {
   clone(): Shape {
     return new Rect({ id: `${this.id}_copy`, w: this.w, h: this.h, x: this.transform[2], y: this.transform[5], fillStyle: this.fillStyle, fillOpacity: this.fillOpacity, strokeStyle: this.strokeStyle, strokeWidth: this.strokeWidth, strokeOpacity: this.strokeOpacity });
   }
-  toJSON(): any { return { type: 'Rect', id: this.id, w: this.w, h: this.h, transform: this.transform, fillStyle: this.fillStyle, fillOpacity: this.fillOpacity, strokeStyle: this.strokeStyle, strokeWidth: this.strokeWidth, strokeOpacity: this.strokeOpacity }; }
+  toJSON(): any { return { 
+    type: 'Rect', 
+    id: this.id, 
+    x: this.transform[2],
+    y: this.transform[5],
+    rotation: Math.atan2(this.transform[3], this.transform[0]),
+    scaleX: Math.hypot(this.transform[0], this.transform[3]),
+    scaleY: Math.hypot(this.transform[1], this.transform[4]),
+    w: this.w, 
+    h: this.h, 
+    transform: this.transform, 
+    fillStyle: this.fillStyle, 
+    fillOpacity: this.fillOpacity, 
+    strokeStyle: this.strokeStyle, 
+    strokeWidth: this.strokeWidth, 
+    strokeOpacity: this.strokeOpacity 
+  }; }
 }
